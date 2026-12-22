@@ -1,0 +1,27 @@
+PORTAL DE CORTE - VERSÃO GITHUB
+
+PARTE 1 - TESTAR A LEITURA (não precisa de Firebase)
+1. No github.com, crie um repositório público chamado "corte".
+2. "Add file" > "Upload files": arraste todos os arquivos desta pasta e clique em "Commit changes".
+3. Settings > Pages > Source: "Deploy from a branch", branch "main", pasta "/ (root)" > Save.
+4. Aguarde uns minutos. O link aparece na mesma tela.
+5. A Larissa abre o link no celular. Aparece "Modo de teste": os envios ficam só no aparelho dela.
+6. Na aba Planejamento dá para carregar o Follow (fica só no aparelho) e a leitura passa a conferir os códigos.
+
+PARTE 2 - LIGAR O ENVIO ENTRE APARELHOS (antes, peça o ok da TI)
+1. console.firebase.google.com > Criar projeto "corte-flora" (plano Spark, sem custo).
+2. Authentication > Método de login > ative "E-mail/senha".
+3. Authentication > Usuários > Adicionar usuário: um para cada pessoa. A senha é criada por você ali.
+4. Authentication > Configurações > Ações do usuário: desmarque "Ativar criação (inscrição)".
+5. Authentication > Configurações > Domínios autorizados: adicione SEUUSUARIO.github.io
+6. Firestore Database > Criar banco de dados (modo de produção).
+7. Firestore > Regras: cole o conteúdo de firestore.rules e publique.
+8. Firestore > Dados: crie a coleção "usuarios" com um documento para cada pessoa.
+   O ID do documento é o e-mail em minúsculas. Pode ter um campo qualquer, ex.: nome.
+9. Configurações do projeto > Seus apps > Web: registre o app e copie o firebaseConfig.
+10. No GitHub, edite config.js, troque o null pelos seus dados e salve.
+
+COMO TIRAR A FOTO
+De perto, reta, com boa luz e sem reflexo. A tela do coletor deve ocupar quase a foto toda.
+
+NUNCA suba para o GitHub o Follow, fotos do coletor ou senhas.
