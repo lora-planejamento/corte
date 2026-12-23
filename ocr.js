@@ -19,36 +19,31 @@ function pixels(c,f){
   g.putImageData(d,0,0);return c;
 }
 const cinza=(r,g,b)=>.299*r+.587*g+.114*b;
-// três leituras com contrastes diferentes; vale a mais votada
-async function numero(img,x,y,w,h,canal){
+// linha dos rótulos pela base do texto (a altura da caixa do OCR oscila, a base não)
+function faixa(P,R){
+  const d=R.x-P.x;return {d,y:P.base-.06*d,incl:(R.base-P.base)/d,base:P.x};
+}
+// quadro "Coletar" pela posição: terceira coluna depois de Previsto, na mesma faixa (a cor não importa)
+function quadroColetar(P,L){
+  const x=P.x+3.02*L.d;return {x,y:L.y-.40*L.d+L.incl*(x+.5*L.d-L.base),w:1.01*L.d,h:.84*L.d};
+}
+// deixa o número preto e o fundo branco, seja qual for a cor do fundo; várias leituras, vale a mais votada
+async function numero(img,x,y,w,h){
   const [,dig]=await preparar(),votos=[];
-  for(const [esc,corte] of [[4,110],[4,150],[6,130]]){
-    const c=pixels(recortar(img,x,y,w,h,esc),(r,g,b)=>(canal==='g'?g:cinza(r,g,b))>corte?0:255);
+  for(const [esc,parte] of [[4,.4],[4,.55],[6,.5],[3,.45],[5,.65]]){
+    const c=recortar(img,x,y,w,h,esc),g=c.getContext('2d'),dados=g.getImageData(0,0,c.width,c.height),a=dados.data;
+    const meio=[0,1,2].map(k=>{const v=[];for(let i=k;i<a.length;i+=64)v.push(a[i]);return v.sort((m,n)=>m-n)[v.length>>1]});
+    const dist=new Float32Array(a.length/4);
+    for(let i=0;i<dist.length;i++)dist[i]=Math.hypot(a[i*4]-meio[0],a[i*4+1]-meio[1],a[i*4+2]-meio[2]);
+    const ord=dist.slice().sort(),corte=Math.max(45,ord[Math.floor(ord.length*.995)]*parte);
+    for(let i=0;i<dist.length;i++)a[i*4]=a[i*4+1]=a[i*4+2]=dist[i]>corte?0:255;
+    g.putImageData(dados,0,0);
     const m=tela(c.width+60,c.height+60),gx=m.getContext('2d');gx.fillStyle='#fff';gx.fillRect(0,0,m.width,m.height);gx.drawImage(c,30,30);
     const s=(await dig.recognize(m)).data.text.trim();
     if(/^\d+$/.test(s))votos.push(Number(s));
   }
   const n=v=>votos.filter(x=>x===v).length;
   return votos.length?votos.reduce((a,b)=>n(b)>n(a)?b:a):null;
-}
-// maior mancha vermelha = quadro "Coletar"
-function quadroVermelho(img){
-  const T=8,W=Math.floor(img.width/T),H=Math.floor(img.height/T),a=img.getContext('2d').getImageData(0,0,img.width,img.height).data,m=new Uint8Array(W*H);
-  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-    let n=0;for(let y=0;y<T;y++)for(let x=0;x<T;x++){const k=((j*T+y)*img.width+i*T+x)*4;if(a[k]>120&&a[k]-Math.max(a[k+1],a[k+2])>70)n++}
-    m[j*W+i]=n>T*T*.7?1:0;
-  }
-  let melhor=null;
-  for(let s=0;s<m.length;s++){
-    if(!m[s])continue;
-    let n=0,x0=W,y0=H,x1=0,y1=0;const p=[s];m[s]=0;
-    while(p.length){
-      const k=p.pop(),x=k%W,y=(k-x)/W;n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
-      for(const v of [x>0?k-1:-1,x<W-1?k+1:-1,k-W,k+W])if(v>=0&&v<m.length&&m[v]){m[v]=0;p.push(v)}
-    }
-    if(!melhor||n>melhor.n)melhor={n,x:x0*T,y:y0*T,w:(x1-x0+1)*T,h:(y1-y0+1)*T};
-  }
-  return melhor&&melhor.w>=40&&melhor.h>=40?melhor:null;
 }
 function doFollow(){
   if(typeof F==='undefined'||!F)return null;
@@ -58,24 +53,30 @@ function doFollow(){
 const nao=motivo=>({tipo:'ilegivel',motivo});
 async function ler(blob){
   const [txt]=await preparar();
-  const bm=await createImageBitmap(blob),k=Math.min(1,1600/Math.max(bm.width,bm.height));
+  const bm=await createImageBitmap(blob),k=Math.min(2,1600/Math.max(bm.width,bm.height));
   const img=recortar(bm,0,0,bm.width,bm.height,k);
   const g=esc=>pixels(recortar(img,0,0,img.width,img.height,esc),cinza);
   const dois=(await txt.recognize(g(2),{},{text:true,blocks:true})).data;
   const t=[(await txt.recognize(g(1))).data.text,dois.text,(await txt.recognize(g(3))).data.text].join('\n');
-  const palavras=(dois.words||(dois.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)))).map(w=>({t:w.text,x:w.bbox.x0/2,y:w.bbox.y0/2,w:(w.bbox.x1-w.bbox.x0)/2,h:(w.bbox.y1-w.bbox.y0)/2}));
+  const palavras=(dois.words||(dois.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)))).map(w=>({t:w.text,base:w.baseline?(w.baseline.y0+w.baseline.y1)/4:w.bbox.y1/2,x:w.bbox.x0/2,y:w.bbox.y0/2,w:(w.bbox.x1-w.bbox.x0)/2,h:(w.bbox.y1-w.bbox.y0)/2}));
   const fol=doFollow(),codigo=[...t.matchAll(/\b(\d{6})\s?-/g)].map(m=>m[1]);
-  const vermelho=quadroVermelho(img);
-  if(vermelho&&(codigo.length||/Colet/i.test(t))){
+  const achar=nome=>palavras.find(p=>p.t.startsWith(nome));
+  const pPrev=achar('Previsto'),pReal=achar('Realizado');
+  // tela de produto: tem o código "000000-" ou os rótulos, e não é a tela da instrução
+  const telaInstrucao=/Instru|Doca|Ve[ií]culo/i.test(t)&&!(pPrev&&pReal&&codigo.length);
+  if(!telaInstrucao&&((codigo.length&&/Colet|Previsto|Realizado/i.test(t))||(pPrev&&pReal))){
     const produto=codigo.find(c=>!fol||fol.produtos.has(c));
     if(!produto)return nao(codigo.length?'o produto lido não está no Follow':'não li o código do produto');
-    const campo=async nome=>{const p=palavras.find(p=>p.t.startsWith(nome));return p?numero(img,Math.max(0,p.x-8),p.y+p.h*1.25,p.w*.75+8,p.h*1.65):null};
-    const previsto=await campo('Previsto'),realizado=await campo('Realizado');
-    const v=vermelho,coletar=await numero(img,v.x+v.w*.1,v.y+v.h*.36,v.w*.8,v.h*(1-.36-1/12),'g');
+    // os números ficam logo abaixo dos rótulos; o tamanho do recorte vem da distância entre as colunas
+    if(!pPrev||!pReal||pReal.x<=pPrev.x)return nao('não li as quantidades, chegue mais perto');
+    const L=faixa(pPrev,pReal),d=L.d,v=quadroColetar(pPrev,L);
+    const campo=p=>numero(img,Math.max(0,p.x-.06*d),L.y+.11*d+L.incl*(p.x-L.base),.6*d,.27*d);
+    const previsto=await campo(pPrev),realizado=await campo(pReal);
+    const coletar=await numero(img,v.x+v.w*.2,v.y+v.h*.38,v.w*.6,v.h*.52);
     if(previsto===null||realizado===null||coletar===null)return nao('não li as quantidades, chegue mais perto');
     if(previsto-realizado!==coletar)return nao('a conta não fechou (previsto − realizado ≠ coletar)');
     const linha=t.split('\n').find(l=>l.includes(produto))||'';
-    const desc=linha.slice(linha.indexOf(produto)+6).replace(/^\s*-\s*/,'').replace(/\s+UN\b.*$/,'').trim();
+    const desc=linha.slice(linha.indexOf(produto)+6).replace(/^\s*-\s*/,'').replace(/\s+(UN|CX)\b.*$/,'').trim();
     // endereços com saldo ficam abaixo do cabeçalho Box/Alt/Prof; têm data de produção
     const enderecos=[...new Set(dois.text.split('\n').filter(l=>/\d{2}\/\d{2}\/\d{4}/.test(l)&&!/Previsto|Instru/.test(l)&&!/^\W*\d{2}\/\d{2}\/\d{4}\W*$/.test(l)).map(l=>l.trim()))];
     return {tipo:'produto',produto,desc,previsto,realizado,coletar,enderecos};
