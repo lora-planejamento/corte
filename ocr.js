@@ -51,10 +51,14 @@ function doFollow(){
   return {instrucoes:new Set(F.filter(r=>s(r.ag).startsWith('08')).map(r=>s(r.ins))),produtos:new Set(F.map(r=>s(r.prod)))};
 }
 const nao=motivo=>({tipo:'ilegivel',motivo});
-async function ler(blob){
+async function ler(blob,giro){
   const [txt]=await preparar();
   const bm=await createImageBitmap(blob),k=Math.min(2,1600/Math.max(bm.width,bm.height));
-  const img=recortar(bm,0,0,bm.width,bm.height,k);
+  let img=recortar(bm,0,0,bm.width,bm.height,k);
+  if(giro){
+    const c=tela(img.width,img.height),x=c.getContext('2d',{willReadFrequently:true});
+    x.translate(c.width/2,c.height/2);x.rotate(giro*Math.PI/180);x.drawImage(img,-c.width/2,-c.height/2);img=c;
+  }
   const g=esc=>pixels(recortar(img,0,0,img.width,img.height,esc),cinza);
   const dois=(await txt.recognize(g(2),{},{text:true,blocks:true})).data;
   const t=[(await txt.recognize(g(1))).data.text,dois.text,(await txt.recognize(g(3))).data.text].join('\n');
@@ -65,21 +69,31 @@ async function ler(blob){
   // tela de produto: tem o código "000000-" ou os rótulos, e não é a tela da instrução
   const telaInstrucao=/Instru|Doca|Ve[ií]culo/i.test(t)&&!(pPrev&&pReal&&codigo.length);
   if(!telaInstrucao&&((codigo.length&&/Colet|Previsto|Realizado/i.test(t))||(pPrev&&pReal))){
-    const produto=codigo.find(c=>!fol||fol.produtos.has(c));
-    if(!produto)return nao(codigo.length?'o produto lido não está no Follow':'não li o código do produto');
     // os números ficam logo abaixo dos rótulos; o tamanho do recorte vem da distância entre as colunas
     if(!pPrev||!pReal||pReal.x<=pPrev.x)return nao('não li as quantidades, chegue mais perto');
     const L=faixa(pPrev,pReal),d=L.d,v=quadroColetar(pPrev,L);
     const campo=p=>numero(img,Math.max(0,p.x-.06*d),L.y+.11*d+L.incl*(p.x-L.base),.6*d,.27*d);
     const previsto=await campo(pPrev),realizado=await campo(pReal);
+    // o código é lido de novo, só os dígitos; vale o mais votado e, sem Follow, precisa de 2 leituras iguais
+    const votos=[...codigo];
+    for(const sobe of [.25,.28]){
+      const c=await numero(img,Math.max(0,pPrev.x-.03*d),L.y-(sobe+.09)*d,.44*d,.18*d);
+      if(c!==null&&String(c).length===6)votos.push(String(c));
+    }
+    const vezes=c=>votos.filter(x=>x===c).length;
+    const cand=[...new Set(votos)].filter(c=>!fol||fol.produtos.has(c)).sort((a,b)=>vezes(b)-vezes(a));
+    const produto=cand[0];
+    if(!produto)return nao(votos.length?'o produto lido não está no Follow':'não li o código do produto');
+    if(!fol&&(vezes(produto)<2||vezes(cand[1])===vezes(produto)))return nao('código do produto pouco nítido, chegue mais perto');
     const coletar=await numero(img,v.x+v.w*.2,v.y+v.h*.38,v.w*.6,v.h*.52);
     if(previsto===null||realizado===null||coletar===null)return nao('não li as quantidades, chegue mais perto');
     if(previsto-realizado!==coletar)return nao('a conta não fechou (previsto − realizado ≠ coletar)');
     const linha=t.split('\n').find(l=>l.includes(produto))||'';
     const desc=linha.slice(linha.indexOf(produto)+6).replace(/^\s*-\s*/,'').replace(/\s+(UN|CX)\b.*$/,'').trim();
+    const un=(linha.match(/\s(UN|CX)\b/)||[])[1];
     // endereços com saldo ficam abaixo do cabeçalho Box/Alt/Prof; têm data de produção
     const enderecos=[...new Set(dois.text.split('\n').filter(l=>/\d{2}\/\d{2}\/\d{4}/.test(l)&&!/Previsto|Instru/.test(l)&&!/^\W*\d{2}\/\d{2}\/\d{4}\W*$/.test(l)).map(l=>l.trim()))];
-    return {tipo:'produto',produto,desc,previsto,realizado,coletar,enderecos};
+    return {tipo:'produto',produto,desc:un?`${desc} (${un})`:desc,previsto,realizado,coletar,enderecos};
   }
   if(/Instru|Doca|Ve[ií]culo/i.test(t)){
     const seis=[...t.matchAll(/\b\d{6}\b/g)].map(m=>m[0]);
@@ -91,5 +105,11 @@ async function ler(blob){
   }
   return nao('não reconheci a tela do coletor, tire de perto e reta');
 }
-window.lerColetor=ler;
+// se não der, tenta de novo girando um pouco (foto torta); as mesmas conferências continuam valendo
+window.lerColetor=async blob=>{
+  const primeira=await ler(blob);
+  if(primeira.tipo!=='ilegivel'||/Follow/.test(primeira.motivo))return primeira;
+  for(const giro of [-2.5,2.5]){const outra=await ler(blob,giro);if(outra.tipo!=='ilegivel')return outra}
+  return primeira;
+};
 })();
