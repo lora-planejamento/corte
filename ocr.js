@@ -81,10 +81,11 @@ async function ler(blob,giro){
       if(c!==null&&String(c).length===6)votos.push(String(c));
     }
     const vezes=c=>votos.filter(x=>x===c).length;
-    const cand=[...new Set(votos)].filter(c=>!fol||fol.produtos.has(c)).sort((a,b)=>vezes(b)-vezes(a));
-    const produto=cand[0];
-    if(!produto)return nao(votos.length?'o produto lido não está no Follow':'não li o código do produto');
-    if(!fol&&(vezes(produto)<2||vezes(cand[1])===vezes(produto)))return nao('código do produto pouco nítido, chegue mais perto');
+    const todos=[...new Set(votos)].sort((a,b)=>vezes(b)-vezes(a)),noFol=todos.filter(c=>fol&&fol.produtos.has(c));
+    // fora do Follow não impede o envio: só exige a mesma leitura duas vezes
+    const produto=noFol[0]||todos[0];
+    if(!produto)return nao('não li o código do produto');
+    if(!noFol.length&&(vezes(produto)<2||vezes(todos[1])===vezes(produto)))return nao('código do produto pouco nítido, chegue mais perto');
     const coletar=await numero(img,v.x+v.w*.2,v.y+v.h*.38,v.w*.6,v.h*.52);
     if(previsto===null||realizado===null||coletar===null)return nao('não li as quantidades, chegue mais perto');
     if(previsto-realizado!==coletar)return nao('a conta não fechou (previsto − realizado ≠ coletar)');
@@ -98,9 +99,10 @@ async function ler(blob,giro){
   if(/Instru|Doca|Ve[ií]culo/i.test(t)){
     const seis=[...t.matchAll(/\b\d{6}\b/g)].map(m=>m[0]);
     const vezes=c=>seis.filter(x=>x===c).length;
-    const cand=seis.filter(c=>!fol||fol.instrucoes.has(c)).sort((a,b)=>vezes(b)-vezes(a));
-    if(!cand.length)return nao(seis.length?'a instrução lida não está em 08 no Follow':'não li o número da instrução');
-    if(!fol&&vezes(cand[0])<2)return nao('número da instrução pouco nítido');
+    const todos=[...new Set(seis)].sort((a,b)=>vezes(b)-vezes(a)),noFol=todos.filter(c=>fol&&fol.instrucoes.has(c));
+    const cand=noFol.length?noFol:todos;
+    if(!cand.length)return nao('não li o número da instrução');
+    if(!noFol.length&&(vezes(cand[0])<2||vezes(cand[1])===vezes(cand[0])))return nao('número da instrução pouco nítido');
     return {tipo:'instrucao',instrucao:cand[0]};
   }
   return nao('não reconheci a tela do coletor, tire de perto e reta');
@@ -108,7 +110,7 @@ async function ler(blob,giro){
 // se não der, tenta de novo girando um pouco (foto torta); as mesmas conferências continuam valendo
 window.lerColetor=async blob=>{
   const primeira=await ler(blob);
-  if(primeira.tipo!=='ilegivel'||/Follow/.test(primeira.motivo))return primeira;
+  if(primeira.tipo!=='ilegivel')return primeira;
   for(const giro of [-2.5,2.5]){const outra=await ler(blob,giro);if(outra.tipo!=='ilegivel')return outra}
   return primeira;
 };
