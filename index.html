@@ -129,7 +129,7 @@ input,select{font-size:16px!important}button,.btn{min-height:44px}
 #login{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}#login form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(340px,100%);display:grid;gap:10px}#login img{width:64px;margin:0 auto}
 body:has(#teste:not([hidden])){padding-bottom:52px}
 #teste{position:fixed;left:8px;right:8px;bottom:8px;z-index:20;background:var(--warn);color:var(--tx);border-radius:10px;padding:8px 12px;font-size:12.500px;text-align:center}
-#sair{position:fixed;right:10px;bottom:10px;z-index:20;font-size:12px;padding:6px 10px}
+#sair{position:fixed;top:auto;right:10px;bottom:10px;z-index:20;font-size:12px;padding:6px 10px}
 body{padding-bottom:44px}
 </style></head><body>
 <div id="capa"><div class="logo"><img src="logo-cor.png" alt="Flora"></div>
@@ -193,7 +193,7 @@ body{padding-bottom:44px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <div id="teste" hidden>Modo de teste: os envios ficam só neste aparelho.</div>
-<div id="login" hidden><form id="lform"><img src="logo-cor.png" alt="Flora"><h2>Corte de pedidos</h2><input id="lemail" type="email" placeholder="E-mail" autocomplete="username" required><input id="lsenha" type="password" placeholder="Senha" autocomplete="current-password" required><button class="pri">Entrar</button><p class="mut" id="lerro" role="alert"></p></form></div>
+<div id="login" hidden><form id="lform" method="post"><img src="logo-cor.png" alt="Flora"><h2>Corte de pedidos</h2><input id="lemail" name="username" type="email" placeholder="E-mail" autocomplete="username" required><input id="lsenha" name="password" type="password" placeholder="Senha" autocomplete="current-password" required><button class="pri">Entrar</button><p class="mut" id="lerro" role="alert"></p></form></div>
 <button id="sair" hidden>Sair</button>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
