@@ -43,7 +43,7 @@ function conectar(){
     if(!window.firebase){$('login').hidden=false;$('lerro').textContent='Sem conexão com o banco. Confira a internet e recarregue.';return}
     firebase.initializeApp(cfg);
     const auth=firebase.auth(),fs=firebase.firestore();
-    $('lform').onsubmit=async e=>{e.preventDefault();$('lerro').textContent='';try{await auth.signInWithEmailAndPassword($('lemail').value.trim(),$('lsenha').value)}catch{$('lerro').textContent='E-mail ou senha não conferem.'}};
+    $('lform').onsubmit=async e=>{e.preventDefault();$('lerro').textContent='';try{await auth.signInWithEmailAndPassword($('lemail').value.trim(),$('lsenha').value);if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential($('lform'))).catch(()=>{})}catch{$('lerro').textContent='E-mail ou senha não conferem.'}};
     $('sair').onclick=async()=>{await auth.signOut();location.reload()};
     auth.onAuthStateChanged(u=>{$('login').hidden=!!u;$('sair').hidden=!u;if(u)ok(nuvem(fs))});
   });
