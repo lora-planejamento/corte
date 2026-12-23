@@ -321,9 +321,16 @@ function receberFollow(s){
   $('fst').textContent=`Follow da equipe: ${m.nome}, atualizado em ${quando(m.quando)}.`;
   lista();
 }
+function lendoFollow(sim){
+  $('ldt').textContent='Lendo o Follow…';$('ldc').hidden=$('ldb').parentNode.hidden=sim;$('load').hidden=!sim;
+  if(!sim)carregando();
+}
 $('follow').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   $('fst').textContent='Lendo o Follow…';
+  lendoFollow(true);
+  // deixa a tela de carregamento aparecer antes da leitura, que trava a página por alguns segundos
+  await new Promise(ok=>setTimeout(ok,60));
   try{
     const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),ws=wb.Sheets[wb.SheetNames[0]];
     // alguns exports declaram a dimensão errada: recalcula pelo conteúdo
@@ -334,6 +341,7 @@ $('follow').onchange=async e=>{
     try{await publicarFollow(novo,f.name);$('fst').textContent=`Follow enviado para a equipe: ${f.name}.`}
     catch{$('fst').textContent=`Follow carregado só neste aparelho: não consegui salvar para a equipe. Confira sua permissão no portal.`}
   }catch(err){$('fst').textContent='Não consegui ler o Follow. '+err.message}
+  finally{lendoFollow(false)}
   lista();
 };
 $('exp').onclick=async()=>{
